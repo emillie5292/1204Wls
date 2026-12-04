@@ -372,6 +372,65 @@ function syncAllQRs(){
   var caps=document.querySelectorAll('[data-qrcap]');
   for(i=0;i<caps.length;i++)caps[i].textContent=val;
 }
+/* 내보내기 : 교수 화면에서 답변·명단을 CSV(엑셀)로 저장합니다.
+   엑셀이 한글을 깨뜨리지 않도록 UTF-8 BOM을 붙이고 줄끝은 CRLF로 씁니다.
+   답변에는 작성자가 들어가지 않습니다 — 교수 화면에도 누가 썼는지 없기 때문입니다. */
+var CONFNAME=['','반신반의','꽤','확실'];
+function csvCell(v){ var t=(v==null?'':String(v));
+  return /[",\r\n]/.test(t) ? '"'+t.replace(/"/g,'""')+'"' : t }
+function pad2(n){ return (n<10?'0':'')+n }
+function stampOf(t){ var d=new Date(t||now());
+  return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate())+' '+
+         pad2(d.getHours())+':'+pad2(d.getMinutes())+':'+pad2(d.getSeconds()) }
+function fileStamp(){ var d=new Date();
+  return ''+d.getFullYear()+pad2(d.getMonth()+1)+pad2(d.getDate())+'-'+pad2(d.getHours())+pad2(d.getMinutes()) }
+function saveCSV(base,rows){
+  var txt=rows.map(function(r){ return r.map(csvCell).join(',') }).join('\r\n');
+  var name='말하기전에-'+base+'-'+(ROOM||'CLASS')+'-'+fileStamp()+'.csv';
+  try{
+    var blob=new Blob(['\ufeff'+txt],{type:'text/csv;charset=utf-8;'});
+    var url=URL.createObjectURL(blob), a=document.createElement('a');
+    a.href=url; a.download=name;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function(){ try{URL.revokeObjectURL(url)}catch(e){} },3000);
+    toast('저장했어요 · '+name);
+  }catch(e){ toast('파일로 저장하지 못했습니다') }
+}
+function exportAnswers(all){
+  if(!HOST){ toast('교수 화면에서만 내보낼 수 있어요'); return }
+  var list=all?((S.hist||[]).concat(S.q?[S.q]:[])):(S.q?[S.q]:[]);
+  var rows=[['질문 번호','질문','답변','확신도','제출 시각','질문 시작 후(초)']], n=0;
+  list.forEach(function(q,qi){
+    (q.answers||[]).forEach(function(x){ n++;
+      rows.push([qi+1, q.prompt||'말로 한 질문', x.text, CONFNAME[x.c]||'', stampOf(x.at),
+        q.startedAt?Math.max(0,Math.round((x.at-q.startedAt)/1000)):'']) });
+  });
+  if(!n){ toast('아직 모인 답변이 없어요'); return }
+  saveCSV(all?'전체답변':'답변',rows);
+}
+function exportRoster(){
+  if(!HOST){ toast('교수 화면에서만 내보낼 수 있어요'); return }
+  var q=S.q, rows=[['이름','닉네임','강의실','손들기','말로 대답']], k, p, n=0;
+  for(k in S.players){ p=S.players[k]; if(p.role!=='student')continue; n++;
+    rows.push([p.real||'', p.nick||'', (p.room==='r1')?'입장':'복도',
+      (q&&q.hands.indexOf(k)>=0)?'O':'', (q&&q.spoken.indexOf(k)>=0)?'O':'']) }
+  if(!n){ toast('아직 들어온 학생이 없어요'); return }
+  saveCSV('학생명단',rows);
+}
+function exportSummary(){
+  if(!HOST){ toast('교수 화면에서만 내보낼 수 있어요'); return }
+  var all=(S.hist||[]).concat(S.q?[S.q]:[]);
+  if(!all.length){ toast('아직 연 질문이 없어요'); return }
+  var stu=0,k; for(k in S.players) if(S.players[k].role==='student')stu++;
+  var rows=[['질문 번호','질문','익명 답변(명)','손들기(명)','말로 대답(명)','대답률(%)','첫 대답까지(초)']];
+  all.forEach(function(q,i){
+    var na=q.answers?q.answers.length:(q.na||0);
+    var nh=q.hands?q.hands.length:(q.nh||0);
+    var sp=(q.spoken?q.spoken.length:(q.ns||0))+(q.extra||0);
+    rows.push([i+1, q.prompt||'말로 한 질문', na, nh, sp, stu?Math.round(sp/stu*100):0,
+      q.firstAt?Math.round((q.firstAt-q.startedAt)/1000):'']) });
+  saveCSV('질문요약',rows);
+}
 function downloadQR(text){
   var val=String(text||qrTarget()).trim();
   if(!val){toast('QR로 만들 값이 없습니다');return}
@@ -1279,7 +1338,11 @@ function boardHTML(){
     h+='<div class="panel" data-anchor="sec-answers"><h3>익명 답변 <span class="n">'+q.answers.length+'건 · 이름 없이 · 학생도 함께 봅니다</span></h3>'+
       (q.answers.length?('<div class="ans">'+q.answers.slice().reverse().map(function(x){
         return '<div class="ansrow" data-anchor="ans-'+esc(x.id)+'"><span class="cf c'+x.c+'">'+['','반신반의','꽤','확실'][x.c]+'</span><div>'+esc(x.text)+'</div></div>'}).join('')+'</div>')
-        :'<div class="empty">첫 번째 답변을 기다리고 있어요<br><span style="font-size:13.5px">학생이 보낸 한 줄이 여기에 차례로 모입니다.</span></div>')+'</div>';
+        :'<div class="empty">첫 번째 답변을 기다리고 있어요<br><span style="font-size:13.5px">학생이 보낸 한 줄이 여기에 차례로 모입니다.</span></div>')+
+      '<div class="rowf" style="margin-top:12px"><button class="sm" data-act="expq">이 질문 답변 CSV</button>'+
+      '<button class="sm" data-act="expall">전체 질문 답변 CSV</button>'+
+      '<button class="sm" data-act="expsum">질문별 요약 CSV</button></div>'+
+      '<div class="note">엑셀에서 바로 열립니다. <b>답변에는 이름이 들어가지 않습니다</b> — 누가 썼는지는 교수자 화면에도 없습니다.</div></div>';
     if(gs.length){ h+='<div class="panel" data-anchor="sec-groups"><h3>비슷한 생각끼리 <span class="n">'+gs.length+'그룹</span></h3><div class="gl">';
       gs.forEach(function(g){ var inv=q.invited===g.key;
         h+='<div class="gc'+(inv?' inv':'')+'" data-anchor="grp-'+esc(g.key)+'"><div class="gh"><b>'+esc(g.label)+'</b><span class="n">'+g.items.length+'명</span><span style="flex:1"></span>'+
@@ -1348,7 +1411,8 @@ function rosterPanel(){
              if(q.spoken.indexOf(id)>=0)st.push('말로 대답') }
       return '<tr><td><b>'+esc(p.real||'—')+'</b></td><td>'+esc(p.nick||'학생')+'</td><td>'+(st.join(' · ')||'—')+'</td></tr>' }).join('')+
     '</tbody></table>';
-  h+='<div class="rowf" style="margin-top:12px"><button class="sm '+(ui.showReal?'on':'')+'" data-act="showreal">교실 지도에 실명 '+(ui.showReal?'켜짐':'꺼짐')+'</button></div>';
+  h+='<div class="rowf" style="margin-top:12px"><button class="sm '+(ui.showReal?'on':'')+'" data-act="showreal">교실 지도에 실명 '+(ui.showReal?'켜짐':'꺼짐')+'</button>'+
+     '<button class="sm" data-act="exproster">명단 CSV 저장</button></div>';
   h+='<div class="note">이 명단은 <b>교수 화면 안에만</b> 있습니다. 학생 기기로는 실명이 전송되지 않아 학생끼리는 끝까지 닉네임만 보입니다.<br>익명 답변이 누구 것인지는 <b>교수자에게도 보이지 않습니다</b> — 달라진 것은 실명 확인뿐입니다.'+
      (ui.showReal?'<br><b>지금 교실 지도에 실명이 떠 있습니다 — 빔프로젝터로 띄우기 전에 꺼 주세요.</b>':'')+'</div></div>';
   return h;
@@ -1412,7 +1476,10 @@ function histTable(){
    all.map(function(q){var sp=(q.spoken?q.spoken.length:(q.ns||0))+(q.extra||0);
      var na=q.answers?q.answers.length:(q.na||0);
      return '<tr><td><b>'+esc((q.prompt||'말로 한 질문').slice(0,26))+'</b></td><td>'+na+'명</td><td><b>'+sp+'명</b></td><td>'+pct(sp,stu)+'%</td><td>'+(q.firstAt?Math.round((q.firstAt-q.startedAt)/1000)+'초':'—')+'</td></tr>'}).join('')+
-   '</tbody></table><div class="note" style="margin-top:12px">설문에서 답을 알 때 <b>자발적으로 발언하는 비율은 11%</b>였습니다.</div>';
+   '</tbody></table>'+
+   '<div class="rowf" style="margin-top:12px"><button class="sm" data-act="expsum">질문별 요약 CSV</button>'+
+   '<button class="sm" data-act="expall">전체 질문 답변 CSV</button></div>'+
+   '<div class="note" style="margin-top:12px">설문에서 답을 알 때 <b>자발적으로 발언하는 비율은 11%</b>였습니다.</div>';
 }
 function renderBoardPane(){
   var el=$('#boardwrap'), sc=captureScroll(el), keep=snap(el);
@@ -1780,6 +1847,10 @@ document.addEventListener('click',function(e){
   if(a==='stage'){$('#stage').hidden=false;renderStage();return}
   if(a==='unstage'){detachAnchorGuard($('#stage'));$('#stage').hidden=true;return}
   if(a==='hist'){openModal('hist');return}
+  if(a==='expq'){exportAnswers(false);return}
+  if(a==='expall'){exportAnswers(true);return}
+  if(a==='expsum'){exportSummary();return}
+  if(a==='exproster'){exportRoster();return}
   if(a==='askq'){
     var pr=((document.getElementById('qprompt')||{}).value||'').trim();
     var sub=((document.getElementById('qsub')||{}).value||S.subject).trim();
