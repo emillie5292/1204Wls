@@ -1100,10 +1100,10 @@ function avatar(id,p,x,y,mine){
   var em=hand?'🙋':((p.emote&&now()-(p.emoteAt||0)<5000)?p.emote:null);
   if(S.q&&S.q.spoken.indexOf(id)>=0&&!hand)em='🗣️';
   cx.font='600 '+Math.round(9*DPR)+'px "Noto Sans KR",sans-serif';cx.textAlign='center';cx.textBaseline='middle';
-  cx.fillStyle=prof?'#ffd98a':'rgba(255,255,255,.82)';cx.fillText(p.nick||'학생',x*PX,(y-19)*PX);
-  /* 실명은 교수 화면에서만, 그것도 교수가 직접 켰을 때만 보입니다 */
-  if(HOST&&ui.showReal&&p.real){ cx.font='700 '+Math.round(8*DPR*TS)+'px "Noto Sans KR",sans-serif';
-    cx.fillStyle='#ffd98a'; cx.fillText(p.real,x*PX,(y+7)*PX) }
+  /* 실명은 교수 화면에서만, 그것도 교수가 직접 켰을 때만 이름표에 함께 붙습니다 */
+  var tag=p.nick||'학생';
+  if(HOST&&ui.showReal&&p.real)tag+=' · '+p.real;
+  cx.fillStyle=prof?'#ffd98a':'rgba(255,255,255,.82)';cx.fillText(tag,x*PX,(y-19)*PX);
   if(em){ var fs=Math.round(17*DPR),bx=x*PX,by=(y-31)*PX,w=fs*1.5;
     cx.fillStyle=hand?'rgba(196,118,42,.95)':'rgba(20,26,22,.8)';
     cx.beginPath(); if(cx.roundRect)cx.roundRect(bx-w/2,by-fs*.75,w,fs*1.5,fs*.6); else cx.rect(bx-w/2,by-fs*.75,w,fs*1.5);
