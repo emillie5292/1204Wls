@@ -97,6 +97,8 @@ canvas#cv{display:block;max-width:100%;height:auto;image-rendering:pixelated;bor
 .ans{display:flex;flex-direction:column;gap:9px}
 .ansrow{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--line);border-radius:11px;padding:12px 14px;background:var(--card2);font-size:16px}
 .ansrow .cf{flex:none;font-size:12px;font-weight:700;border-radius:999px;padding:3px 9px;background:var(--mint);color:var(--green2);white-space:nowrap}
+.ansrow.me{border-color:var(--green);background:var(--mint)}
+.ansrow.me .tag{flex:none;font-size:12px;font-weight:700;color:var(--green2)}
 .ansrow .cf.c1{background:#fdecdf;color:#9a4a18}
 @media (prefers-color-scheme:dark){.ansrow .cf.c1{background:#33210f;color:#f0b27a}}
 .empty{text-align:center;color:var(--faint);padding:32px 12px;font-size:15px;border:1px dashed var(--line);border-radius:12px}
@@ -174,7 +176,7 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13.5px;backgrou
 #coach{position:fixed;inset:0;z-index:60;background:rgba(10,16,12,.86);color:#f3f7f0}
 #coach[hidden]{display:none}
 #coach .ring{position:absolute;border:3px solid #8fe0b4;border-radius:12px;box-shadow:0 0 0 5px rgba(143,224,180,.16);pointer-events:none}
-#coach .cal{position:absolute;max-width:280px;font-size:15px;line-height:1.5;color:#f3f7f0;text-shadow:0 1px 4px rgba(0,0,0,.75);pointer-events:none}
+#coach .cal{position:absolute;max-width:92vw;font-size:15px;line-height:1.5;color:#f3f7f0;text-shadow:0 1px 4px rgba(0,0,0,.75);pointer-events:none}
 #coach .cal b{color:#9ee7bd}
 #coach .arw{position:absolute;color:#8fe0b4;font-size:20px;line-height:1;pointer-events:none}
 #coach .mid{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,92vw);max-height:88vh;overflow-y:auto;overflow-anchor:auto;
@@ -192,6 +194,19 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13.5px;backgrou
 @media (max-width:560px){#coach .mid .row2{grid-template-columns:1fr}}
 #coach .done{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);text-align:center}
 #coach .done .hint{font-size:13px;color:#b7c9bd;margin-top:9px}
+#coach svg.lines{position:absolute;left:0;top:0;pointer-events:none}
+#coach svg.lines line{stroke:#8fe0b4;stroke-width:1.5;opacity:.85}
+#coach svg.lines circle{fill:#8fe0b4}
+#coach .hhwrap{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;gap:16px;pointer-events:none}
+#coach .hhwrap .ar{font-size:30px;color:#8fe0b4;line-height:1}
+#coach .hhwrap .hd{font-size:40px;line-height:1;filter:drop-shadow(0 3px 7px rgba(0,0,0,.6))}
+#coach .hhtxt{position:absolute;transform:translateX(-50%);text-align:center;width:min(340px,90vw);font-size:16px;line-height:1.55;
+  color:#f3f7f0;text-shadow:0 1px 4px rgba(0,0,0,.75);pointer-events:none}
+#coach .hhtxt b{color:#9ee7bd}
+#coach .done .pill{background:transparent;border:2px solid rgba(255,255,255,.88);color:#fff;border-radius:999px;
+  padding:13px 56px;font-size:17px;font-weight:700;cursor:pointer}
+#coach .done .pill:hover{background:rgba(255,255,255,.12)}
+#coach .done .ghost{background:transparent;border:0;color:#b7c9bd;font-size:13.5px;text-decoration:underline;cursor:pointer;padding:6px}
 
 /* ── 교실 에너지 (반 전체 협동 게이지) ── */
 .nrg{display:inline-flex;align-items:center;gap:8px;font-size:13.5px;font-weight:700;color:var(--green2);
@@ -1233,6 +1248,22 @@ function renderDock(){
 }
 function confBtns(){ return '<div class="conf">'+[[1,'반신반의'],[2,'꽤'],[3,'확실']].map(function(c){
   return '<button class="'+(ui.conf===c[0]?'on':'')+'" data-act="conf" data-v="'+c[0]+'">'+c[1]+'</button>'}).join('')+'</div>' }
+/* ── 모두의 한 줄 : 학생도 반 전체의 답을 봅니다 (누가 썼는지는 아무도 모릅니다) ── */
+function wallPanel(){
+  var q=S.q; if(!q)return '';
+  var a=myAns();
+  var h='<div class="panel" data-anchor="sec-wall"><h3>모두의 한 줄 <span class="n">'+q.answers.length+'건 · 이름 없이</span></h3>';
+  if(q.open&&!a)
+    return h+'<div class="empty">내 한 줄을 먼저 보내면<br>반 전체의 답을 모두 볼 수 있어요.<br><span style="font-size:13.5px">남의 답을 보고 생각이 끌려가지 않도록 잠깐 잠가 둡니다.</span></div></div>';
+  if(!q.answers.length)
+    return h+'<div class="empty">아직 올라온 답이 없어요</div></div>';
+  h+='<div class="ans">'+q.answers.slice().reverse().map(function(x){
+    var mine=!!(x.tok&&x.tok===MYTOK);
+    return '<div class="ansrow'+(mine?' me':'')+'" data-anchor="wall-'+esc(x.id)+'">'+
+      '<span class="cf c'+x.c+'">'+['','반신반의','꽤','확실'][x.c]+'</span><div>'+esc(x.text)+'</div>'+
+      (mine?'<span class="tag">내 답</span>':'')+'</div>' }).join('')+'</div>';
+  return h+'<div class="note">쓴 사람 이름은 <b>어디에도 남지 않습니다</b> — 교수자 화면에도 이름 없이 보입니다.</div></div>';
+}
 function boardHTML(){
   var p=myP(),prof=p&&p.role==='professor',q=S.q;
   if(!q)return boardEmpty(prof);
@@ -1245,7 +1276,7 @@ function boardHTML(){
    '<button class="sm" data-act="stage">발표 화면</button><button class="sm" data-act="hist">질문 기록</button><button class="sm" data-act="newq">새 질문</button></div>';
   h+='</div><div class="grid" style="margin-top:16px"><div style="display:flex;flex-direction:column;gap:16px;min-width:0">';
   if(prof){
-    h+='<div class="panel" data-anchor="sec-answers"><h3>익명 답변 <span class="n">'+q.answers.length+'건 · 교수자에게만 보여요</span></h3>'+
+    h+='<div class="panel" data-anchor="sec-answers"><h3>익명 답변 <span class="n">'+q.answers.length+'건 · 이름 없이 · 학생도 함께 봅니다</span></h3>'+
       (q.answers.length?('<div class="ans">'+q.answers.slice().reverse().map(function(x){
         return '<div class="ansrow" data-anchor="ans-'+esc(x.id)+'"><span class="cf c'+x.c+'">'+['','반신반의','꽤','확실'][x.c]+'</span><div>'+esc(x.text)+'</div></div>'}).join('')+'</div>')
         :'<div class="empty">첫 번째 답변을 기다리고 있어요<br><span style="font-size:13.5px">학생이 보낸 한 줄이 여기에 차례로 모입니다.</span></div>')+'</div>';
@@ -1269,8 +1300,8 @@ function boardHTML(){
       else h+='<label class="fl" for="dtext">내 생각 (이름 안 붙이고 제출돼요)</label><textarea id="dtext" rows="3" maxlength="100" placeholder="제 생각에는…"></textarea>'+
         '<label class="fl">내 답에 얼마나 확신이 있나요?</label>'+confBtns()+
         '<button class="pri lg" data-act="submit">익명으로 보내기</button>'+
-        '<div class="note">제출 전까지 아무에게도 보이지 않습니다. 답변 목록은 교수자에게만 보여요.</div>';
-      h+='</div>';
+        '<div class="note">보내고 나면 <b>반 전체의 한 줄</b>을 모두 볼 수 있어요. 누가 썼는지는 아무에게도 보이지 않습니다.</div>';
+      h+='</div>'+wallPanel();
     } else {
       var same=mg?Math.max(0,mg.items.length-1):0;
       var low=q.answers.filter(function(x){return x.c===1}).length, hi=q.answers.filter(function(x){return x.c===3}).length;
@@ -1284,7 +1315,7 @@ function boardHTML(){
            '<div class="row2"><button class="pri lg" data-act="react" data-v="🙋">🙋 제가 말할게요</button><button class="lg" data-act="later">이번엔 괜찮아요</button></div>' }
       else if(q.invited)h+='<div class="note">교수님이 다른 생각 그룹에게 먼저 물어보고 있어요.</div>';
       if(q.spoken.indexOf(ME)>=0)h+='<div class="note"><b>대답 완료 🗣️</b>'+(q.thanked.indexOf(ME)>=0?' · 교수님: 👍 좋은 생각이에요':'')+'</div>';
-      h+='</div>'+surveyPanel(false);
+      h+='</div>'+wallPanel()+surveyPanel(false);
     }
   }
   return h+'</div>'+sidePanel(prof)+'</div>';
@@ -1530,10 +1561,8 @@ function mQbox(){
 /* ───────── 처음 쓰는 교수자 가이드 ─────────
    교수로 처음 들어온 화면에서 한 번 자동으로 뜨고, 그 뒤로는 도움말에서 다시 열 수 있습니다. */
 var COACH=[
-  {sel:'#netchip', t:'<b>연결 상태</b><br>「수업 열림」이면 학생이 들어올 수 있어요.'},
-  {sel:'[data-act="open"][data-v="board"]', t:'<b>질문은 여기서 엽니다</b><br>칠판 → 질문 열기 → 타이머 시작.'},
-  {sel:'#cv', t:'<b>방향키·WASD로 이동, Space로 강의실 입장</b><br>휴대폰은 화면을 탭하세요.'},
-  {sel:'[data-act="help"]', t:'<b>이 안내는 도움말에서 다시 볼 수 있어요.</b>'}
+  {sel:'#netchip', dy:0, t:'<b>수업이 열렸습니다.</b><br>학생은 QR이나 수업 코드로<br>바로 들어옵니다.'},
+  {sel:'[data-act="open"][data-v="board"]', dy:0, t:'<b>칠판 · 한줄교실</b><br>질문을 열고, 모인 한 줄과<br><b>학생 명단</b>을 여기서 봅니다.'}
 ];
 function coachOpen(st){ ui.coachStep=st||0; $('#coach').hidden=false; coachDraw() }
 function coachClose(){
@@ -1543,7 +1572,7 @@ function coachClose(){
 }
 function coachDraw(){
   var el=$('#coach'); if(el.hidden)return;
-  if(ui.coachStep){ el.innerHTML=coachTour(); return }
+  if(ui.coachStep){ el.innerHTML=coachTour(); coachLayout(el); coachLines(el); return }
   var oldMid=el.querySelector('.mid'), sc=oldMid?captureScroll(oldMid):null;
   if(oldMid)detachAnchorGuard(oldMid);
   var qv=qrTarget();
@@ -1563,19 +1592,86 @@ function coachDraw(){
 }
 function coachTour(){
   var W=window.innerWidth, H=window.innerHeight, h='', i, node, r, pad=6;
+  /* 넓은 화면은 레퍼런스처럼 좌·우 끝에 하나씩, 좁은 화면은 전폭으로 위아래에 쌓습니다 */
+  var narrow=W<640;
+  var CW=narrow?(W-28):Math.min(300,Math.max(140,Math.floor((W-40)/2))), GAP=30, ROW=104;
+  /* 위쪽 버튼 줄을 가리지 않도록, 상단 요소의 설명은 교실 화면이 시작되는 선 아래에 둡니다 */
+  var cv=document.getElementById('cv'), cr=cv?cv.getBoundingClientRect():null;
+  var topBase=(cr&&cr.height)?(cr.top+14):null;
+  /* 보이는 것만 모으고, 가리키는 곳이 왼쪽인 것부터 차례로 왼쪽 칸·오른쪽 칸에 나눠 둡니다 */
+  var items=[];
   for(i=0;i<COACH.length;i++){
     node=document.querySelector(COACH[i].sel); if(!node)continue;
     r=node.getBoundingClientRect(); if(!r.width||!r.height)continue;
+    items.push({c:COACH[i], r:r, ax:r.left+r.width/2});
+  }
+  var order=items.slice().sort(function(a,b){ return a.ax-b.ax });
+  for(i=0;i<order.length;i++) order[i].rightCol=(i>=Math.ceil(order.length/2));
+  for(i=0;i<items.length;i++){
+    r=items[i].r;
     h+='<div class="ring" style="left:'+(r.left-pad)+'px;top:'+(r.top-pad)+'px;width:'+(r.width+pad*2)+'px;height:'+(r.height+pad*2)+'px"></div>';
     var below=(r.top+r.height/2)<H/2;
-    var ax=clamp(r.left+r.width/2-7,10,W-26);
-    h+='<div class="arw" style="left:'+ax+'px;top:'+(below?(r.bottom+4):(r.top-24))+'px">'+(below?'▲':'▼')+'</div>';
-    var cx2=clamp(r.left+r.width/2-140,12,Math.max(12,W-292));
-    h+='<div class="cal" style="left:'+cx2+'px;'+(below?('top:'+(r.bottom+26)+'px'):('top:'+Math.max(8,r.top-92)+'px'))+'">'+COACH[i].t+'</div>';
+    var ax=items[i].ax, ay=below?(r.bottom+pad):(r.top-pad);
+    var left=narrow?14:(items[i].rightCol?(W-CW-14):14);
+    var dy=(items[i].c.dy||0)*ROW;
+    var ty=(topBase!=null&&r.bottom<topBase)?(topBase+dy):(r.bottom+GAP+dy);
+    var pos=below?('top:'+ty+'px'):('bottom:'+Math.max(8,H-r.top+GAP+dy)+'px');
+    h+='<div class="cal" data-ax="'+Math.round(ax)+'" data-ay="'+Math.round(ay)+'" style="left:'+left+'px;width:'+CW+'px;'+pos+'">'+items[i].c.t+'</div>';
   }
-  h+='<div class="done"><button class="pri lg" data-act="coachclose">다 봤어요</button>'+
-     '<div class="hint">도움말에서 언제든 다시 볼 수 있어요</div></div>';
+  /* 가운데: 교실을 직접 돌아다녀 보라는 안내 */
+  if(cr){
+    if(cr.width&&cr.height){
+      var mx=cr.left+cr.width/2, my=cr.top+cr.height/2;
+      h+='<div class="hhwrap" style="left:'+mx+'px;top:'+my+'px"><span class="ar">◀</span><span class="hd">🖐</span><span class="ar">▶</span></div>'+
+         '<div class="hhtxt" style="left:'+mx+'px;top:'+Math.min(H-150,my+52)+'px">방향키·<b>WASD</b>로 교실을 돌아다니고<br><b>Space</b>로 강의실에 들어갑니다<br>휴대폰은 화면을 탭하세요</div>';
+    } }
+  h+='<div class="done"><div class="hint" style="margin:0 0 12px">이 안내는 <b style="color:#9ee7bd">도움말</b>에서 언제든 다시 볼 수 있어요</div>'+
+     '<button class="pill" data-act="coachclose">닫기</button>'+
+     '<div class="hint"><button class="ghost" data-act="coachback">수업 코드 · QR 다시 보기</button></div></div>';
   return h;
+}
+/* 그린 뒤 실제 자리를 재서, 겹치는 설명은 아래로 밀어냅니다 (화면 크기를 가리지 않습니다) */
+function coachLayout(el){
+  var cals=[].slice.call(el.querySelectorAll('.cal')), placed=[], i, j, c, r, p, shift, guard;
+  for(i=0;i<cals.length;i++){
+    c=cals[i];
+    for(guard=0;guard<40;guard++){
+      r=c.getBoundingClientRect(); shift=0;
+      for(j=0;j<placed.length;j++){ p=placed[j];
+        if(r.left<p.right-2&&r.right>p.left+2&&r.top<p.bottom+12&&r.bottom>p.top-12)
+          shift=Math.max(shift,p.bottom+14-r.top);
+      }
+      if(shift<=0)break;
+      if(c.style.bottom)c.style.bottom=(parseFloat(c.style.bottom)-shift)+'px';
+      else c.style.top=(parseFloat(c.style.top||0)+shift)+'px';
+    }
+    placed.push(c.getBoundingClientRect());
+  }
+  var wrap=el.querySelector('.hhwrap'), txt=el.querySelector('.hhtxt'), done=el.querySelector('.done');
+  if(wrap&&txt){
+    var low=0; for(j=0;j<placed.length;j++) low=Math.max(low,placed[j].bottom);
+    var need=(low+30)-wrap.getBoundingClientRect().top;
+    if(need>0){ wrap.style.top=(parseFloat(wrap.style.top||0)+need)+'px';
+                txt.style.top=(parseFloat(txt.style.top||0)+need)+'px' }
+    var dr=done?done.getBoundingClientRect():null;
+    if(dr&&txt.getBoundingClientRect().bottom>dr.top-12){ wrap.style.display='none'; txt.style.display='none' }
+  }
+}
+/* 설명 글과 가리키는 곳을 가는 선으로 잇습니다 */
+function coachLines(el){
+  var cals=el.querySelectorAll('.cal[data-ax]'), i, c, r, ax, ay, tx, ty, parts='';
+  for(i=0;i<cals.length;i++){
+    c=cals[i]; r=c.getBoundingClientRect();
+    ax=+c.getAttribute('data-ax'); ay=+c.getAttribute('data-ay');
+    tx=clamp(ax,r.left+12,Math.max(r.left+12,r.right-12));
+    ty=(ay<r.top)?(r.top-5):(r.bottom+5);
+    parts+='<line x1="'+ax+'" y1="'+ay+'" x2="'+tx+'" y2="'+ty+'"></line>'+
+           '<circle cx="'+ax+'" cy="'+ay+'" r="3.5"></circle>';
+  }
+  if(!parts)return;
+  var w=document.createElement('div');
+  w.innerHTML='<svg class="lines" xmlns="http://www.w3.org/2000/svg" width="'+window.innerWidth+'" height="'+window.innerHeight+'">'+parts+'</svg>';
+  el.insertBefore(w.firstChild,el.firstChild);
 }
 
 function renderStage(){
@@ -1627,6 +1723,7 @@ document.addEventListener('click',function(e){
     else toast(qu); return}
   if(a==='coachclose'){coachClose();return}
   if(a==='coachtour'){coachOpen(1);return}
+  if(a==='coachback'){coachOpen(0);return}
   if(a==='coach'){closeModal();coachOpen();return}
   if(a==='enter'){openModal('enter');return}
   if(a==='renick'){ui.nick=pick(ADJ)+' '+pick(ANI);renderModal();drawPv();return}
@@ -1655,7 +1752,7 @@ document.addEventListener('click',function(e){
     ui.myRole=v;
     act('join',{nick:ui.nick,look:ui.look,real:ui.real||'',role:v});
     closeModal(); fit(); paint();
-    if(v==='professor'&&!lsGet('bis-coach'))setTimeout(coachOpen,500);
+    if(v==='professor')setTimeout(function(){ coachOpen(1) },450);
     return}
   if(a==='resume'||a==='newclass'){
     if(a==='resume'){ var sv0=savedState(); if(sv0&&sv0.s)S=sv0.s }
@@ -1663,7 +1760,7 @@ document.addEventListener('click',function(e){
     hostHere(false); ui.myRole='professor';
     act('join',{nick:ui.nick,look:ui.look,real:ui.real||'',role:'professor'});
     closeModal(); fit(); paint();
-    if(!lsGet('bis-coach'))setTimeout(coachOpen,500);
+    setTimeout(function(){ coachOpen(1) },450);
     return}
   if(!joined()){ if(a==='stage'){$('#stage').hidden=false;renderStage()} return }
   if(a==='showreal'){ ui.showReal=!ui.showReal; paint(); return }
@@ -1692,7 +1789,7 @@ document.addEventListener('click',function(e){
   if(a==='submit'){
     var ta=document.getElementById('dtext'),tx=(ta&&ta.value||'').trim();
     if(!tx){toast('한 줄을 적어 주세요');return} if(!ui.conf){toast('확신도를 골라 주세요');return}
-    ta.value=''; act('submit',{text:tx,c:ui.conf,tok:MYTOK}); ui.conf=null; rerender(); toast('익명 답변이 교수자에게 도착했습니다'); return}
+    ta.value=''; act('submit',{text:tx,c:ui.conf,tok:MYTOK}); ui.conf=null; rerender(); toast('익명으로 보냈어요 · 이제 반 전체의 한 줄을 볼 수 있어요'); return}
   if(a==='invite'){act('invite',v);rerender();return}
   if(a==='heard'){act('heard',v);rerender();return}
   if(a==='thank'){act('thank',v);rerender();return}
